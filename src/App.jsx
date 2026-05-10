@@ -1,8 +1,8 @@
 import { useState, useEffect } from "react";
 import {
-  createUserWithEmailAndPassword,
-  signInWithEmailAndPassword,
   onAuthStateChanged,
+  signInWithEmailAndPassword,
+  createUserWithEmailAndPassword,
   signOut
 } from "firebase/auth";
 
@@ -11,22 +11,38 @@ import {
   addDoc,
   getDocs,
   updateDoc,
-  doc
+  doc,
+  getDoc,
+  setDoc
 } from "firebase/firestore";
 
 import { auth, db } from "./firebase";
 
 export default function App() {
-  const [email, setEmail] = useState("");
 
-  const [searchId, setSearchId] = useState("");
-const [filteredCases, setFilteredCases] = useState([]);
+  // ================= AUTH =================
+  const [user, setUser] = useState(null);
+  const [role, setRole] = useState("encoder");
+  const [loading, setLoading] = useState(true);
+
+  const [mode, setMode] = useState("login");
+
+  const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
 
-  const [user, setUser] = useState(null);
+  const [fullName, setFullName] = useState("");
+  const [location, setLocation] = useState("");
+  const [designation, setDesignation] = useState("");
 
+  // ================= UI =================
+  const [page, setPage] = useState("profile");
+
+  // ================= DATA =================
+  const [users, setUsers] = useState([]);
   const [cases, setCases] = useState([]);
+  const [search, setSearch] = useState("");
 
+  // ================= CASE FORM (COMPLETE) =================
   const [form, setForm] = useState({
     case_id: "",
     name: "",
@@ -35,34 +51,91 @@ const [filteredCases, setFilteredCases] = useState([]);
     status: "pending"
   });
 
-  // AUTH STATE
+  // ================= AUTH LISTENER =================
   useEffect(() => {
-    const unsub = onAuthStateChanged(auth, (u) => {
-      setUser(u);
-      if (u) loadCases();
+    const unsub = onAuthStateChanged(auth, async (u) => {
+      try {
+        setLoading(true);
+
+        if (!u) {
+          setUser(null);
+          setLoading(false);
+          return;
+        }
+
+        const userRef = doc(db, "users", u.uid);
+        const snap = await getDoc(userRef);
+
+        if (!snap.exists()) {
+          await signOut(auth);
+          setLoading(false);
+          return;
+        }
+
+        const data = snap.data();
+
+        if (data.status !== "approved") {
+          await signOut(auth);
+          alert("Account not approved yet");
+          setLoading(false);
+          return;
+        }
+
+        setUser(u);
+        setRole(data.role || "encoder");
+
+        await loadCases();
+        await loadUsers();
+
+        setLoading(false);
+      } catch (e) {
+        console.error(e);
+        setLoading(false);
+      }
     });
 
     return () => unsub();
   }, []);
 
-  // LOGIN
+  // ================= LOADERS =================
+  const loadCases = async () => {
+    const snap = await getDocs(collection(db, "cases"));
+    setCases(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  };
+
+  const loadUsers = async () => {
+    const snap = await getDocs(collection(db, "users"));
+    setUsers(snap.docs.map(d => ({ uid: d.id, ...d.data() })));
+  };
+
+  // ================= AUTH =================
   const login = async () => {
     await signInWithEmailAndPassword(auth, email, password);
   };
 
-  // REGISTER
   const register = async () => {
-    await createUserWithEmailAndPassword(auth, email, password);
-  };
+    const res = await createUserWithEmailAndPassword(auth, email, password);
 
-  // LOGOUT
-  const logout = async () => {
+    await setDoc(doc(db, "users", res.user.uid), {
+      uid: res.user.uid,
+      email,
+      fullName,
+      locationAssigned: location,
+      designation,
+      role: "encoder",
+      status: "pending"
+    });
+
     await signOut(auth);
+    alert("Registered! Wait for admin approval");
   };
 
-  // ADD CASE
+  const logout = () => signOut(auth);
+
+  // ================= CASES =================
   const addCase = async () => {
     await addDoc(collection(db, "cases"), form);
+
     setForm({
       case_id: "",
       name: "",
@@ -70,220 +143,223 @@ const [filteredCases, setFilteredCases] = useState([]);
       address: "",
       status: "pending"
     });
+
     loadCases();
   };
 
-  // LOAD CASES
-  const loadCases = async () => {
-    const snap = await getDocs(collection(db, "cases"));
-    const data = snap.docs.map(doc => ({
-      id: doc.id,
-      ...doc.data()
-    }));
-    setCases(data);
-  };
-
-  // UPDATE STATUS
   const updateStatus = async (id, status) => {
-    const ref = doc(db, "cases", id);
-    await updateDoc(ref, { status });
+    await updateDoc(doc(db, "cases", id), { status });
     loadCases();
   };
 
-  // SEARCH
-  const searchCase = () => {
-  const result = cases.filter((c) =>
-    c.case_id.toLowerCase().includes(searchId.toLowerCase())
+  const exportCSV = () => {
+    const headers = ["Case ID", "Name", "Age", "Address", "Status"];
+    const rows = cases.map(c => [c.case_id, c.name, c.age, c.address, c.status]);
+
+    const csv = "data:text/csv;charset=utf-8," +
+      [headers, ...rows].map(r => r.join(",")).join("\n");
+
+    const link = document.createElement("a");
+    link.href = encodeURI(csv);
+    link.download = "cases.csv";
+    link.click();
+  };
+
+  const filteredCases = cases.filter(c =>
+    c.case_id?.toLowerCase().includes(search.toLowerCase())
   );
 
-  setFilteredCases(result);
-};
+  // ================= LOADING =================
+  if (loading) {
+    return <div className="h-screen flex items-center justify-center">Loading...</div>;
+  }
 
-  // NOT LOGGED IN UI
+  // ================= LOGIN + REGISTER =================
   if (!user) {
     return (
       <div className="h-screen flex items-center justify-center bg-gray-100">
-        <div className="bg-white p-6 shadow w-80">
+        <div className="bg-white p-6 shadow w-80 rounded">
 
-          <h1 className="font-bold mb-4">Login / Register</h1>
+          {/* TABS */}
+          <div className="flex mb-3 border-b">
+            <button onClick={() => setMode("login")}
+              className={`flex-1 p-2 ${mode === "login" ? "border-b-2 border-blue-500 font-bold" : ""}`}>
+              Login
+            </button>
 
-          <input
-            className="border p-2 w-full mb-2"
-            placeholder="Email"
-            onChange={(e) => setEmail(e.target.value)}
-          />
+            <button onClick={() => setMode("register")}
+              className={`flex-1 p-2 ${mode === "register" ? "border-b-2 border-green-500 font-bold" : ""}`}>
+              Register
+            </button>
+          </div>
 
-          <input
-            className="border p-2 w-full mb-2"
-            placeholder="Password"
-            type="password"
-            onChange={(e) => setPassword(e.target.value)}
-          />
+          {/* LOGIN */}
+          {mode === "login" && (
+            <>
+              <input className="border p-2 w-full mb-2" placeholder="Email"
+                onChange={(e) => setEmail(e.target.value)} />
 
-          <button onClick={login} className="bg-blue-500 text-white w-full p-2 mb-2">
-            Login
-          </button>
+              <input className="border p-2 w-full mb-2" type="password" placeholder="Password"
+                onChange={(e) => setPassword(e.target.value)} />
 
-          <button onClick={register} className="bg-green-500 text-white w-full p-2">
-            Register
-          </button>
+              <button onClick={login} className="bg-blue-500 text-white w-full p-2">
+                Login
+              </button>
+            </>
+          )}
+
+          {/* REGISTER */}
+          {mode === "register" && (
+            <>
+              <input className="border p-2 w-full mb-2" placeholder="Full Name"
+                onChange={(e) => setFullName(e.target.value)} />
+
+              <input className="border p-2 w-full mb-2" placeholder="Email"
+                onChange={(e) => setEmail(e.target.value)} />
+
+              <input className="border p-2 w-full mb-2" type="password" placeholder="Password"
+                onChange={(e) => setPassword(e.target.value)} />
+
+              <input className="border p-2 w-full mb-2" placeholder="Location"
+                onChange={(e) => setLocation(e.target.value)} />
+
+              <input className="border p-2 w-full mb-2" placeholder="Designation"
+                onChange={(e) => setDesignation(e.target.value)} />
+
+              <button onClick={register} className="bg-green-500 text-white w-full p-2">
+                Register
+              </button>
+            </>
+          )}
 
         </div>
       </div>
     );
   }
 
-  // DASHBOARD
+  // ================= DASHBOARD =================
   return (
-    <div className="p-6">
+    <div className="flex min-h-screen bg-gray-100">
 
-      <div className="flex justify-between">
-        <h1 className="text-xl font-bold">
-          Case System Dashboard
-        </h1>
+      {/* SIDEBAR */}
+      <div className="w-64 bg-white shadow p-4 space-y-2">
+        <h2 className="font-bold text-lg">Dashboard</h2>
 
-        <button onClick={logout} className="bg-red-500 text-white px-3">
+        <button onClick={() => setPage("profile")} className="w-full text-left p-2 hover:bg-gray-100">
+          Profile
+        </button>
+
+        <button onClick={() => setPage("add")} className="w-full text-left p-2 hover:bg-gray-100">
+          Add Case
+        </button>
+
+        <button onClick={() => setPage("cases")} className="w-full text-left p-2 hover:bg-gray-100">
+          Cases
+        </button>
+
+        <button onClick={exportCSV} className="w-full text-left p-2 hover:bg-gray-100">
+          Export CSV
+        </button>
+
+        <button onClick={logout} className="bg-red-500 text-white w-full p-2 mt-4">
           Logout
         </button>
       </div>
 
-      {/* ADD CASE FORM */}
-      <div className="bg-gray-100 p-4 mt-4">
-        <h2 className="font-bold mb-2">Add Case</h2>
+      {/* MAIN */}
+      <div className="flex-1 p-6">
 
-        <input
-          className="border p-2 mr-2"
-          placeholder="Case ID"
-          value={form.case_id}
-          onChange={(e) => setForm({ ...form, case_id: e.target.value })}
-        />
+        {/* PROFILE */}
+        {page === "profile" && (
+          <div className="bg-white p-4 shadow rounded">
+            <h2 className="font-bold mb-2">Profile</h2>
+            <p>Email: {user.email}</p>
+            <p>Role: {role}</p>
+          </div>
+        )}
 
-        <input
-          className="border p-2 mr-2"
-          placeholder="Name"
-          value={form.name}
-          onChange={(e) => setForm({ ...form, name: e.target.value })}
-        />
+        {/* ADD CASE */}
+        {page === "add" && (
+          <div className="bg-white p-4 shadow rounded">
+            <h2 className="font-bold mb-3">Add Case</h2>
 
-        <input
-          className="border p-2 mr-2"
-          placeholder="Age"
-          value={form.age}
-          onChange={(e) => setForm({ ...form, age: e.target.value })}
-        />
+            <div className="grid grid-cols-1 md:grid-cols-4 gap-2">
 
-        <input
-          className="border p-2 mr-2"
-          placeholder="Address"
-          value={form.address}
-          onChange={(e) => setForm({ ...form, address: e.target.value })}
-        />
+              <input className="border p-2" placeholder="Case ID"
+                onChange={(e) => setForm({ ...form, case_id: e.target.value })} />
 
-        <button onClick={addCase} className="bg-blue-500 text-white px-4 py-2">
-          Save
-        </button>
+              <input className="border p-2" placeholder="Name"
+                onChange={(e) => setForm({ ...form, name: e.target.value })} />
+
+              <input className="border p-2" placeholder="Age"
+                onChange={(e) => setForm({ ...form, age: e.target.value })} />
+
+              <input className="border p-2" placeholder="Address"
+                onChange={(e) => setForm({ ...form, address: e.target.value })} />
+
+            </div>
+
+            <button onClick={addCase} className="bg-blue-500 text-white w-full mt-3 p-2">
+              Save Case
+            </button>
+          </div>
+        )}
+
+        {/* CASE TABLE */}
+        {page === "cases" && (
+          <div className="bg-white p-4 shadow rounded">
+
+            <input
+              className="border p-2 w-full mb-3"
+              placeholder="Search Case ID"
+              onChange={(e) => setSearch(e.target.value)}
+            />
+
+            <div className="overflow-x-auto">
+              <table className="min-w-[700px] w-full text-sm">
+
+                <thead className="bg-gray-200">
+                  <tr>
+                    <th className="p-2">Case ID</th>
+                    <th className="p-2">Name</th>
+                    <th className="p-2">Age</th>
+                    <th className="p-2">Address</th>
+                    <th className="p-2">Status</th>
+                  </tr>
+                </thead>
+
+                <tbody>
+                  {filteredCases.map(c => (
+                    <tr key={c.id} className="border-b text-center">
+
+                      <td className="p-2">{c.case_id}</td>
+                      <td className="p-2">{c.name}</td>
+                      <td className="p-2">{c.age}</td>
+                      <td className="p-2">{c.address}</td>
+
+                      <td className="p-2">
+                        <select
+                          value={c.status}
+                          onChange={(e) => updateStatus(c.id, e.target.value)}
+                          className="border p-1"
+                        >
+                          <option>pending</option>
+                          <option>approved</option>
+                          <option>rejected</option>
+                        </select>
+                      </td>
+
+                    </tr>
+                  ))}
+                </tbody>
+
+              </table>
+            </div>
+
+          </div>
+        )}
+
       </div>
-<div className="mt-4 flex gap-2">
-  <input
-    className="border p-2"
-    placeholder="Search Case ID"
-    value={searchId}
-    onChange={(e) => setSearchId(e.target.value)}
-  />
-
-  <button
-    onClick={searchCase}
-    className="bg-blue-500 text-white px-4"
-  >
-    Search
-  </button>
-
-  <button
-    onClick={() => {
-      setFilteredCases([]);
-      setSearchId("");
-    }}
-    className="bg-gray-400 text-white px-4"
-  >
-    Reset
-  </button>
-</div>
-
-
-
-      {/* CASE LIST */}
-{/* CASE LIST - ADMIN TABLE */}
-<div className="mt-6">
-
-  <h2 className="font-bold text-lg mb-3">
-    Cases (Admin Table)
-  </h2>
-
-  <div className="overflow-x-auto">
-    <table className="w-full border bg-white shadow">
-
-      {/* HEADER */}
-      <thead className="bg-gray-200">
-        <tr>
-          <th className="border p-2">Case ID</th>
-          <th className="border p-2">Name</th>
-          <th className="border p-2">Age</th>
-          <th className="border p-2">Address</th>
-          <th className="border p-2">Status</th>
-        </tr>
-      </thead>
-
-      {/* BODY */}
-      <tbody>
-
-        {(cases).map((c) => (
-          <tr key={c.id} className="text-center">
-
-            {/* Case ID */}
-            <td className="border p-2 font-bold">
-              {c.case_id}
-            </td>
-
-            {/* Name */}
-            <td className="border p-2">
-              {c.name}
-            </td>
-
-            {/* Age */}
-            <td className="border p-2">
-              {c.age}
-            </td>
-
-            {/* Address */}
-            <td className="border p-2">
-              {c.address}
-            </td>
-
-            {/* STATUS EDITABLE */}
-            <td className="border p-2">
-
-              <select
-                value={c.status}
-                onChange={(e) =>
-                  updateStatus(c.id, e.target.value)
-                }
-                className="border p-1"
-              >
-                <option value="pending">pending</option>
-                <option value="approved">approved</option>
-                <option value="rejected">rejected</option>
-              </select>
-
-            </td>
-
-          </tr>
-        ))}
-
-      </tbody>
-    </table>
-  </div>
-</div>
-
     </div>
   );
 }
