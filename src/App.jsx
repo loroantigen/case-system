@@ -8,6 +8,7 @@ import {
   doc, getDoc, setDoc, deleteDoc, query, where
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
+import { DELIVERY_FACILITIES_CSV_DATA } from "./deliveryFacilitiesData"; // Add this
 
 // ═══════════════════════════════════════════════════
 //  CHOICE DATA
@@ -508,6 +509,8 @@ const DR = ({ label, value }) => (
   </div>
 );
 
+
+
 // ═══════════════════════════════════════════════════
 //  SEARCHABLE SELECT (for facility picker)
 // ═══════════════════════════════════════════════════
@@ -652,6 +655,18 @@ export default function App() {
   const [dashBarangay, setDashBarangay] = useState("");
   const [dashHC, setDashHC] = useState("");
 
+
+  // Near healthFacilitiesDB state
+  const [deliveryFacilitiesDB, setDeliveryFacilitiesDB] = useState([]);
+  const [newDeliveryFac, setNewDeliveryFac] = useState({ label: "", city: "" });
+
+  // Combine the lists for the dropdown
+  const ALL_DELIVERY_FACILITIES = [
+    ...DELIVERY_FACILITIES_CSV_DATA,
+    ...deliveryFacilitiesDB
+  ];
+
+
   // Auth inputs
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -705,6 +720,7 @@ export default function App() {
           setForm(prev => ({ ...prev, ...autoFills }));
           loadCases();
           loadHealthFacilities();
+          loadDeliveryFacilities();
         } else {
           if (snap.exists() && snap.data().status === "pending")
             alert("Access Denied: Account is pending Admin approval.");
@@ -715,6 +731,41 @@ export default function App() {
     });
     return () => unsub();
   }, []);
+
+
+const loadDeliveryFacilities = async () => {
+  const snap = await getDocs(collection(db, "delivery_facilities_extra"));
+  setDeliveryFacilitiesDB(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+};
+
+const addDeliveryFacility = async () => {
+  if (!newDeliveryFac.label.trim()) return alert("Please enter facility name");
+  const value = newDeliveryFac.label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+  try {
+    await addDoc(collection(db, "delivery_facilities_extra"), {
+      label: newDeliveryFac.label,
+      value: value,
+      city: newDeliveryFac.city,
+      addedAt: new Date().toISOString(),
+    });
+    setNewDeliveryFac({ label: "", city: "" });
+    await loadDeliveryFacilities();
+    alert("Added successfully!");
+  } catch (err) {
+    alert("Failed to add facility: " + err.message);
+  }
+};
+
+
+
+
+
+
+
+
+
+
+
 
   // ── Data Fetching ──
   const loadCases = async () => {
@@ -737,7 +788,7 @@ export default function App() {
     setHealthFacilitiesDB(snap.docs.map(d => ({ id: d.id, ...d.data() })));
   };
 
-  useEffect(() => { if (page === "admin") { loadUsers(); loadHealthFacilities(); } }, [page]);
+  useEffect(() => { if (page === "admin") { loadUsers(); loadHealthFacilities(); loadDeliveryFacilities();} }, [page]);
 
   // ── Case ID ──
   useEffect(() => {
@@ -1022,6 +1073,8 @@ export default function App() {
             </button>
           </div>
           <div className="bg-blue-50 text-blue-700 px-3 py-2 rounded-xl mt-2 text-[10px] font-black uppercase tracking-widest leading-tight">
+            {userData?.fullName === "district_supervisor" ? "District Supervisor" : userData?.fullName}
+            <br/>
             {userData?.role === "district_supervisor" ? "District Supervisor" : userData?.role}
             <br/>
             <span className="normal-case font-semibold text-blue-500">
@@ -1043,7 +1096,7 @@ export default function App() {
           </button>
           <button onClick={() => setPage("cases")}
             className={`w-full text-left px-4 py-3 rounded-xl font-bold text-sm transition-all ${page === "cases" ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-100"}`}>
-            📁  View Archives
+            📁  View Cases
           </button>
           {(userData?.role === "admin") && (
             <button onClick={() => setPage("admin")}
@@ -1353,6 +1406,76 @@ export default function App() {
                     ➕ Add Facility
                   </button>
                 </div>
+
+                {adminSubTab === "facilities" && (
+  <div className="space-y-6">
+    {/* NEW SECTION: Manage Delivery List */}
+    <div className="bg-white rounded-2xl border p-6 shadow-sm border-blue-100">
+      <h3 className="font-black text-sm text-blue-700 uppercase tracking-widest mb-4">
+        Add to Delivery Facilities List
+      </h3>
+      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+        <input className={inp} placeholder="Facility Name (e.g. St. Lukes)"
+          value={newDeliveryFac.label}
+          onChange={e => setNewDeliveryFac(prev => ({ ...prev, label: e.target.value }))} />
+        <input className={inp} placeholder="City (Optional)"
+          value={newDeliveryFac.city}
+          onChange={e => setNewDeliveryFac(prev => ({ ...prev, city: e.target.value }))} />
+      </div>
+      <button onClick={addDeliveryFacility}
+        className="mt-4 bg-blue-600 text-white px-6 py-2.5 rounded-xl font-black text-sm hover:bg-blue-700">
+        ➕ Add to Searchable Choices
+      </button>
+    </div>
+    
+    {/* ... your existing Health Centers code continues here ... */}
+  </div>
+)}
+
+                {/* Delivery Facilities Added List */}
+    {deliveryFacilitiesDB.length > 0 && (
+      <div className="bg-white rounded-2xl border overflow-hidden shadow-sm border-blue-100">
+        <div className="p-4 border-b bg-blue-50 flex justify-between items-center">
+          <p className="font-black text-blue-800 text-sm uppercase tracking-widest">
+            Custom Delivery Facilities ({deliveryFacilitiesDB.length})
+          </p>
+          <button onClick={loadDeliveryFacilities}
+            className="text-xs font-bold bg-blue-200 text-blue-800 px-3 py-1 rounded-full">Refresh</button>
+        </div>
+        <div className="overflow-x-auto">
+          <table className="w-full text-left">
+            <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase">
+              <tr>
+                <th className="p-3">Facility Name</th>
+                <th className="p-3">City</th>
+                <th className="p-3 text-center">Action</th>
+              </tr>
+            </thead>
+            <tbody className="divide-y text-sm">
+              {deliveryFacilitiesDB.map(fac => (
+                <tr key={fac.id} className="hover:bg-slate-50">
+                  <td className="p-3 font-semibold text-slate-700">{fac.label}</td>
+                  <td className="p-3 text-xs text-slate-500">{fac.city || "—"}</td>
+                  <td className="p-3 text-center">
+                    <button onClick={async () => {
+                      if (!confirm("Remove this delivery facility?")) return;
+                      try {
+                        await deleteDoc(doc(db, "delivery_facilities_extra", fac.id));
+                        await loadDeliveryFacilities();
+                      } catch (err) {
+                        alert("Failed to remove: " + err.message);
+                      }
+                    }} className="text-red-500 hover:bg-red-50 border border-red-200 px-3 py-1 rounded-lg text-xs font-bold">
+                      Remove
+                    </button>
+                  </td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      </div>
+    )}
 
                 {/* Built-in Facilities List */}
                 <div className="bg-white rounded-2xl border overflow-hidden shadow-sm">
@@ -1994,9 +2117,13 @@ export default function App() {
                     </select>
                   </Field>
                   <Field label="Health Facility Name" required>
-                    <input className={inp} placeholder="Name of health facility"
-                      value={form.name_of_health_facility} onChange={e => sf("name_of_health_facility", e.target.value)} />
-                  </Field>
+  <SearchableSelect 
+    options={ALL_DELIVERY_FACILITIES} 
+    value={form.name_of_health_facility} 
+    onChange={(val) => sf("name_of_health_facility", val)} 
+    placeholder="Search hospital or lying-in..." 
+  />
+</Field>
                 </div>
               )}
               {form.facility_information === "non_health_facility" && (
@@ -2104,7 +2231,7 @@ export default function App() {
           <div className="space-y-4">
             <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4">
               <div>
-                <h1 className="text-2xl font-black text-slate-800 tracking-tight">Case Archives</h1>
+                <h1 className="text-2xl font-black text-slate-800 tracking-tight">Case Table</h1>
                 <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">
                   {userData?.role === "admin" && "All Facilities (Admin View)"}
                   {userData?.role === "district_supervisor" && `${DISTRICTS.find(d=>d.value===userData?.supervisorDistrict)?.label || "District"} — Supervisor View`}
