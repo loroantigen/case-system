@@ -1,11 +1,11 @@
-import React, { useState, useEffect } from "react";
+import React, { useState, useEffect, useRef } from "react";
 import {
   onAuthStateChanged, signInWithEmailAndPassword,
   createUserWithEmailAndPassword, signOut
 } from "firebase/auth";
 import {
   collection, addDoc, getDocs, updateDoc,
-  doc, getDoc, setDoc, deleteDoc
+  doc, getDoc, setDoc, deleteDoc, query, where
 } from "firebase/firestore";
 import { auth, db } from "./firebase";
 
@@ -105,6 +105,158 @@ const HEALTH_CENTERS = [
   { value:"banlat_health_center", label:"Banlat Health Center", district:"district_6", acronym:"BANLHC" },
   { value:"melchora_aquino_health_center", label:"Melchora Aquino Health Center", district:"district_6", acronym:"MAHC" },
   { value:"baesa_health_center", label:"Baesa Health Center", district:"district_6", acronym:"BAEHC" },
+];
+
+// Barangays by district
+const QC_BARANGAYS = [
+  // District 1
+  { value:"alicia", label:"Alicia", district:"district_1" },
+  { value:"bagong_pag_asa", label:"Bagong Pag-Asa", district:"district_1" },
+  { value:"bahay_toro", label:"Bahay Toro", district:"district_1" },
+  { value:"balingasa", label:"Balingasa", district:"district_1" },
+  { value:"bungad", label:"Bungad", district:"district_1" },
+  { value:"damar", label:"Damar", district:"district_1" },
+  { value:"damayan", label:"Damayan", district:"district_1" },
+  { value:"del_monte", label:"Del Monte", district:"district_1" },
+  { value:"katipunan", label:"Katipunan", district:"district_1" },
+  { value:"lourdes", label:"Lourdes", district:"district_1" },
+  { value:"maharlika", label:"Maharlika", district:"district_1" },
+  { value:"manresa", label:"Manresa", district:"district_1" },
+  { value:"mariblo", label:"Mariblo", district:"district_1" },
+  { value:"masambong", label:"Masambong", district:"district_1" },
+  { value:"n_s__amoranto__gintong_silahis", label:"N.S. Amoranto (Gintong Silahis)", district:"district_1" },
+  { value:"nayong_kanluran", label:"Nayong Kanluran", district:"district_1" },
+  { value:"paang_bundok", label:"Paang Bundok", district:"district_1" },
+  { value:"pag_ibig_sa_nayon", label:"Pag-Ibig Sa Nayon", district:"district_1" },
+  { value:"paltok", label:"Paltok", district:"district_1" },
+  { value:"paraiso", label:"Paraiso", district:"district_1" },
+  { value:"phil_am", label:"Phil-Am", district:"district_1" },
+  { value:"project_6", label:"Project 6", district:"district_1" },
+  { value:"ramon_magsaysay", label:"Ramon Magsaysay", district:"district_1" },
+  { value:"saint_peter", label:"Saint Peter", district:"district_1" },
+  { value:"salvacion", label:"Salvacion", district:"district_1" },
+  { value:"san_antonio", label:"San Antonio", district:"district_1" },
+  { value:"san_isidro_labrador", label:"San Isidro Labrador", district:"district_1" },
+  { value:"san_jose", label:"San Jose", district:"district_1" },
+  { value:"santa_cruz", label:"Santa Cruz", district:"district_1" },
+  { value:"santa_teresita", label:"Santa Teresita", district:"district_1" },
+  { value:"santo_cristo", label:"Santo Cristo", district:"district_1" },
+  { value:"santo_domingo", label:"Santo Domingo", district:"district_1" },
+  { value:"sienna", label:"Sienna", district:"district_1" },
+  { value:"talayan", label:"Talayan", district:"district_1" },
+  { value:"vasra", label:"Vasra", district:"district_1" },
+  { value:"veterans_village", label:"Veterans Village", district:"district_1" },
+  { value:"west_triangle", label:"West Triangle", district:"district_1" },
+  // District 2
+  { value:"bagong_silangan", label:"Bagong Silangan", district:"district_2" },
+  { value:"batasan_hills", label:"Batasan Hills", district:"district_2" },
+  { value:"commonwealth", label:"Commonwealth", district:"district_2" },
+  { value:"holy_spirit", label:"Holy Spirit", district:"district_2" },
+  { value:"payatas", label:"Payatas", district:"district_2" },
+  // District 3
+  { value:"amihan", label:"Amihan", district:"district_3" },
+  { value:"bagumbayan", label:"Bagumbayan", district:"district_3" },
+  { value:"bagumbuhay", label:"Bagumbuhay", district:"district_3" },
+  { value:"bayanihan", label:"Bayanihan", district:"district_3" },
+  { value:"blue_ridge_a", label:"Blue Ridge A", district:"district_3" },
+  { value:"blue_ridge_b", label:"Blue Ridge B", district:"district_3" },
+  { value:"camp_aguinaldo", label:"Camp Aguinaldo", district:"district_3" },
+  { value:"claro", label:"Claro", district:"district_3" },
+  { value:"dioquino_zobel", label:"Dioquino Zobel", district:"district_3" },
+  { value:"duyan_duyan", label:"Duyan-Duyan", district:"district_3" },
+  { value:"e__rodriguez", label:"E. Rodriguez", district:"district_3" },
+  { value:"east_kamias", label:"East Kamias", district:"district_3" },
+  { value:"escopa_i", label:"Escopa I", district:"district_3" },
+  { value:"escopa_ii", label:"Escopa II", district:"district_3" },
+  { value:"escopa_iii", label:"Escopa III", district:"district_3" },
+  { value:"escopa_iv", label:"Escopa IV", district:"district_3" },
+  { value:"libis", label:"Libis", district:"district_3" },
+  { value:"loyola_heights", label:"Loyola Heights", district:"district_3" },
+  { value:"mangga", label:"Mangga", district:"district_3" },
+  { value:"marilag", label:"Marilag", district:"district_3" },
+  { value:"masagana", label:"Masagana", district:"district_3" },
+  { value:"matandang_balara", label:"Matandang Balara", district:"district_3" },
+  { value:"milagrosa", label:"Milagrosa", district:"district_3" },
+  { value:"pansol", label:"Pansol", district:"district_3" },
+  { value:"quirino_2_a", label:"Quirino 2-A", district:"district_3" },
+  { value:"quirino_2_b", label:"Quirino 2-B", district:"district_3" },
+  { value:"quirino_2_c", label:"Quirino 2-C", district:"district_3" },
+  { value:"quirino_3_a", label:"Quirino 3-A", district:"district_3" },
+  { value:"saint_ignatius", label:"Saint Ignatius", district:"district_3" },
+  { value:"san_roque", label:"San Roque", district:"district_3" },
+  { value:"silangan", label:"Silangan", district:"district_3" },
+  { value:"socorro", label:"Socorro", district:"district_3" },
+  { value:"tagumpay", label:"Tagumpay", district:"district_3" },
+  { value:"ugong_norte", label:"Ugong Norte", district:"district_3" },
+  { value:"villa_maria_clara", label:"Villa Maria Clara", district:"district_3" },
+  { value:"west_kamias", label:"West Kamias", district:"district_3" },
+  { value:"white_plains", label:"White Plains", district:"district_3" },
+  // District 4
+  { value:"bagong_lipunan_ng_crame", label:"Bagong Lipunan Ng Crame", district:"district_4" },
+  { value:"botocan", label:"Botocan", district:"district_4" },
+  { value:"central", label:"Central", district:"district_4" },
+  { value:"damayang_lagi", label:"Damayang Lagi", district:"district_4" },
+  { value:"don_manuel", label:"Don Manuel", district:"district_4" },
+  { value:"do_a_aurora", label:"Doña Aurora", district:"district_4" },
+  { value:"do_a_imelda", label:"Doña Imelda", district:"district_4" },
+  { value:"do_a_josefa", label:"Doña Josefa", district:"district_4" },
+  { value:"horseshoe", label:"Horseshoe", district:"district_4" },
+  { value:"immaculate_concepcion", label:"Immaculate Concepcion", district:"district_4" },
+  { value:"kalusugan", label:"Kalusugan", district:"district_4" },
+  { value:"kamuning", label:"Kamuning", district:"district_4" },
+  { value:"kaunlaran", label:"Kaunlaran", district:"district_4" },
+  { value:"kristong_hari", label:"Kristong Hari", district:"district_4" },
+  { value:"krus_na_ligas", label:"Krus Na Ligas", district:"district_4" },
+  { value:"laging_handa", label:"Laging Handa", district:"district_4" },
+  { value:"malaya", label:"Malaya", district:"district_4" },
+  { value:"mariana", label:"Mariana", district:"district_4" },
+  { value:"obrero", label:"Obrero", district:"district_4" },
+  { value:"old_capitol_site", label:"Old Capitol Site", district:"district_4" },
+  { value:"paligsahan", label:"Paligsahan", district:"district_4" },
+  { value:"pinagkaisahan", label:"Pinagkaisahan", district:"district_4" },
+  { value:"pinyahan", label:"Pinyahan", district:"district_4" },
+  { value:"roxas", label:"Roxas", district:"district_4" },
+  { value:"sacred_heart", label:"Sacred Heart", district:"district_4" },
+  { value:"san_isidro", label:"San Isidro", district:"district_4" },
+  { value:"san_martin_de_porres", label:"San Martin De Porres", district:"district_4" },
+  { value:"san_vicente", label:"San Vicente", district:"district_4" },
+  { value:"santo_ni_o", label:"Santo Niño", district:"district_4" },
+  { value:"santol", label:"Santol", district:"district_4" },
+  { value:"sikatuna_village", label:"Sikatuna Village", district:"district_4" },
+  { value:"south_triangle", label:"South Triangle", district:"district_4" },
+  { value:"tatalon", label:"Tatalon", district:"district_4" },
+  { value:"teachers_village_east", label:"Teachers Village East", district:"district_4" },
+  { value:"teachers_village_west", label:"Teachers Village West", district:"district_4" },
+  { value:"u_p__campus", label:"U.P. Campus", district:"district_4" },
+  { value:"u_p__village", label:"U.P. Village", district:"district_4" },
+  { value:"valencia", label:"Valencia", district:"district_4" },
+  // District 5
+  { value:"bagbag", label:"Bagbag", district:"district_5" },
+  { value:"capri", label:"Capri", district:"district_5" },
+  { value:"fairview", label:"Fairview", district:"district_5" },
+  { value:"greater_lagro", label:"Greater Lagro", district:"district_5" },
+  { value:"gulod", label:"Gulod", district:"district_5" },
+  { value:"kaligayahan", label:"Kaligayahan", district:"district_5" },
+  { value:"nagkaisang_nayon", label:"Nagkaisang Nayon", district:"district_5" },
+  { value:"north_fairview", label:"North Fairview", district:"district_5" },
+  { value:"novaliches_proper", label:"Novaliches Proper", district:"district_5" },
+  { value:"pasong_putik_proper", label:"Pasong Putik Proper", district:"district_5" },
+  { value:"san_agustin", label:"San Agustin", district:"district_5" },
+  { value:"san_bartolome", label:"San Bartolome", district:"district_5" },
+  { value:"santa_lucia", label:"Santa Lucia", district:"district_5" },
+  { value:"santa_monica", label:"Santa Monica", district:"district_5" },
+  // District 6
+  { value:"apolonio_samson", label:"Apolonio Samson", district:"district_6" },
+  { value:"baesa", label:"Baesa", district:"district_6" },
+  { value:"balong_bato", label:"Balong Bato", district:"district_6" },
+  { value:"culiat", label:"Culiat", district:"district_6" },
+  { value:"new_era__constitution_hills", label:"New Era (Constitution Hills)", district:"district_6" },
+  { value:"pasong_tamo", label:"Pasong Tamo", district:"district_6" },
+  { value:"sangandaan", label:"Sangandaan", district:"district_6" },
+  { value:"sauyo", label:"Sauyo", district:"district_6" },
+  { value:"talipapa", label:"Talipapa", district:"district_6" },
+  { value:"tandang_sora", label:"Tandang Sora", district:"district_6" },
+  { value:"unang_sigaw", label:"Unang Sigaw", district:"district_6" },
 ];
 
 const POSITIONS = [
@@ -237,6 +389,11 @@ const POSTPARTUM_OPTIONS = [
   { value:"not_PPCU", label:"No Post-Partum Check-Up" },
 ];
 
+const AGE_GROUPS = [
+  "Age < 10", "Age 10–14", "Age 15–19 (Adolescent)",
+  "Age 20–30", "Age 31–40", "Age 41–50", "Age 51–60", "Age > 60",
+];
+
 // ═══════════════════════════════════════════════════
 //  HELPERS
 // ═══════════════════════════════════════════════════
@@ -344,7 +501,6 @@ const MultiCheck = ({ label, options, values = [], onChange }) => (
   </Field>
 );
 
-// Detail row for the view modal
 const DR = ({ label, value }) => (
   <div className="py-2 border-b border-slate-50 last:border-0">
     <span className="text-[10px] font-black uppercase tracking-widest text-slate-400">{label}</span>
@@ -353,15 +509,68 @@ const DR = ({ label, value }) => (
 );
 
 // ═══════════════════════════════════════════════════
+//  SEARCHABLE SELECT (for facility picker)
+// ═══════════════════════════════════════════════════
+function SearchableSelect({ options, value, onChange, placeholder, filterDistrict }) {
+  const [search, setSearch] = useState("");
+  const [open, setOpen] = useState(false);
+  const ref = useRef(null);
+
+  useEffect(() => {
+    const handler = (e) => { if (ref.current && !ref.current.contains(e.target)) setOpen(false); };
+    document.addEventListener("mousedown", handler);
+    return () => document.removeEventListener("mousedown", handler);
+  }, []);
+
+  const baseOptions = filterDistrict
+    ? options.filter(o => o.district === filterDistrict)
+    : options;
+
+  const filtered = baseOptions.filter(o =>
+    o.label.toLowerCase().includes(search.toLowerCase())
+  );
+
+  const selected = options.find(o => o.value === value);
+
+  return (
+    <div ref={ref} className="relative">
+      <input
+        className={inp}
+        placeholder={placeholder || "Type to search facility..."}
+        value={open ? search : (selected?.label || "")}
+        onFocus={() => { setOpen(true); setSearch(""); }}
+        onChange={e => { setSearch(e.target.value); setOpen(true); }}
+        autoComplete="off"
+      />
+      {open && (
+        <div className="absolute z-50 w-full bg-white border border-slate-200 rounded-xl shadow-2xl mt-1 max-h-52 overflow-y-auto">
+          {filtered.length > 0 ? filtered.map(o => (
+            <div key={o.value}
+              className="px-4 py-2.5 text-sm hover:bg-blue-50 cursor-pointer border-b border-slate-50 last:border-0"
+              onMouseDown={() => { onChange(o.value); setOpen(false); setSearch(""); }}>
+              <span className="font-semibold text-slate-800">{o.label}</span>
+              {o.district && (
+                <span className="ml-2 text-[10px] font-bold text-slate-400 uppercase">
+                  {DISTRICTS.find(d => d.value === o.district)?.label}
+                </span>
+              )}
+            </div>
+          )) : (
+            <div className="px-4 py-3 text-sm text-slate-400 italic">No facilities found</div>
+          )}
+        </div>
+      )}
+    </div>
+  );
+}
+
+// ═══════════════════════════════════════════════════
 //  INITIAL FORM STATE
 // ═══════════════════════════════════════════════════
 const buildInitialForm = () => ({
-  // Reporting
   district_no_reporting_facility: "", facility_name: "", Position: "",
   name_of_reporting_individual: "",
-  // Classification
   reporting_classification: "hc_detected", previous_facility: "",
-  // Mother
   family_serial: "", mothers_qcid: "", mothers_qcid_no: "",
   mothers_philhealth: "", mothers_philhealth_no: "",
   mothers_last_name: "", mothers_first_name: "", mothers_middle_name: "",
@@ -380,7 +589,6 @@ const buildInitialForm = () => ({
   mothers_school_type: "", mothers_school_name: "", mothers_school_address: "",
   mothers_gravida: "", mothers_parity: "",
   is_there_an_identified_father: "",
-  // Father
   fathers_qcid: "", fathers_qcid_no: "",
   fathers_philhealth: "", fathers_philhealth_no: "",
   fathers_last_name: "", fathers_first_name: "", fathers_middle_name: "", fathers_suffix: "",
@@ -391,19 +599,15 @@ const buildInitialForm = () => ({
   fathers_company_name: "", fathers_company_address: "",
   fathers_educational_attainment: "",
   father_is_currently_studying: "", fathers_educational_level: "",
-  // Prenatal
   prenatal_checkup_count: [],
   date_of_1st_pncu: "", date_of_2nd_pncu: "", date_of_3rd_pncu: "", date_of_4th_pncu: "",
   date_of_5th_pncu: "", date_of_6th_pncu: "", date_of_7th_pncu: "", date_of_8th_pncu: "",
   if_no_prenatal_checkup_reasons: "",
-  // Delivery
   full_pre_term: "", date_of_delivery: "", time_of_delivery: "", type_of_delivery: "",
-  // Children
   how_many_child_born: "",
   childs_last_name: "", childs_first_name: "", childs_middle_name: "", childs_suffix: "", childs_sex: "", childs_weight_grams: "",
   childs_last_name2: "", childs_first_name2: "", childs_middle_name2: "", childs_suffix2: "", childs_sex2: "", childs_weight_grams2: "",
   childs_last_name3: "", childs_first_name3: "", childs_middle_name3: "", childs_suffix3: "", childs_sex3: "", childs_weight_grams3: "",
-  // Facility & Attendant
   facility_information: "",
   health_facility_type: "", health_facility_ownership: "",
   health_facility_city_address: "", name_of_health_facility: "",
@@ -412,11 +616,9 @@ const buildInitialForm = () => ({
   birth_attendant_position_health_facility: "",
   birth_attendant_non_position_health_facility: "",
   if_birth_attendant_position_others_specify: "",
-  // Post-partum
   postpartum_checkup: [],
   date_of_post_partum_within_24_hrs: "", date_of_post_partum_3rd_after_delivery: "",
   date_of_post_partum_7_14_after_delivery: "", date_of_post_partum_6thweeks_after_delivery: "",
-  // Calculated
   get_hc_site: "", case_id: "",
 });
 
@@ -435,13 +637,30 @@ export default function App() {
   const [allUsers, setAllUsers] = useState([]);
   const [viewingCase, setViewingCase] = useState(null);
 
+  // Admin sub-tabs
+  const [adminSubTab, setAdminSubTab] = useState("users"); // "users" | "facilities"
+
+  // Health facilities from Firestore (admin-added extras)
+  const [healthFacilitiesDB, setHealthFacilitiesDB] = useState([]);
+  const [newFacility, setNewFacility] = useState({ label: "", district: "", acronym: "" });
+
+  // Role editing per user in admin panel
+  const [roleEdits, setRoleEdits] = useState({});
+
+  // Dashboard filters
+  const [dashAgeGroup, setDashAgeGroup] = useState("");
+  const [dashBarangay, setDashBarangay] = useState("");
+  const [dashHC, setDashHC] = useState("");
+
   // Auth inputs
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [regFullName, setRegFullName] = useState("");
   const [regFacility, setRegFacility] = useState("");
+  const [regDistrict, setRegDistrict] = useState(""); // for filtering in registration
 
   const [form, setForm] = useState(buildInitialForm());
+  const isRegistering = React.useRef(false);
 
   const sf = (field, value) => setForm(prev => ({ ...prev, [field]: value }));
 
@@ -455,20 +674,37 @@ export default function App() {
     });
   };
 
+  // All facilities merged (hardcoded + DB)
+  const allHealthFacilities = [
+    ...HEALTH_CENTERS,
+    ...healthFacilitiesDB.filter(f => !HEALTH_CENTERS.find(h => h.value === f.value)),
+  ];
+
   // ── Auth Listener ──
   useEffect(() => {
     const unsub = onAuthStateChanged(auth, async (u) => {
+      if (isRegistering.current) return;
       setLoading(true);
       if (u) {
         const snap = await getDoc(doc(db, "users", u.uid));
         if (snap.exists() && snap.data().status === "approved") {
           const data = snap.data();
           setUser(u); setUserData(data);
+          const hc = HEALTH_CENTERS.find(h =>
+            h.label === data.facility || h.acronym === data.facility || h.value === data.facility
+          );
+          const autoFills = {
+            // Auto-fill reporter name from registration fullName
+            name_of_reporting_individual: data.fullName || "",
+          };
           if (data.role === "encoder") {
-            const hc = HEALTH_CENTERS.find(h => h.label === data.facility || h.acronym === data.facility || h.value === data.facility);
-            setForm(prev => ({ ...prev, get_hc_site: hc ? hc.acronym : data.facility }));
+            autoFills.get_hc_site = hc ? hc.acronym : data.facility;
+            autoFills.facility_name = hc ? hc.value : "";
+            autoFills.district_no_reporting_facility = hc ? hc.district : "";
           }
+          setForm(prev => ({ ...prev, ...autoFills }));
           loadCases();
+          loadHealthFacilities();
         } else {
           if (snap.exists() && snap.data().status === "pending")
             alert("Access Denied: Account is pending Admin approval.");
@@ -496,9 +732,14 @@ export default function App() {
     setTableLoading(false);
   };
 
-  useEffect(() => { if (page === "admin") loadUsers(); }, [page]);
+  const loadHealthFacilities = async () => {
+    const snap = await getDocs(collection(db, "health_facilities"));
+    setHealthFacilitiesDB(snap.docs.map(d => ({ id: d.id, ...d.data() })));
+  };
 
-  // ── Case ID Calculation ──
+  useEffect(() => { if (page === "admin") { loadUsers(); loadHealthFacilities(); } }, [page]);
+
+  // ── Case ID ──
   useEffect(() => {
     const age = calcAge(form.mothers_birth_date);
     const formattedDate = form.mothers_birth_date ? form.mothers_birth_date.replace(/-/g, '') : "00000000";
@@ -509,36 +750,62 @@ export default function App() {
   // ── Facility → Site Acronym ──
   useEffect(() => {
     if (form.facility_name && userData?.role !== "encoder") {
-      const hc = HEALTH_CENTERS.find(h => h.value === form.facility_name);
-      if (hc) sf("get_hc_site", hc.acronym);
+      const hc = allHealthFacilities.find(h => h.value === form.facility_name);
+      if (hc) sf("get_hc_site", hc.acronym || hc.value.toUpperCase());
     }
   }, [form.facility_name]);
 
   // ── Actions ──
   const handleRegister = async (e) => {
     e.preventDefault();
+    if (!regFacility) { alert("Please select a Health Facility."); return; }
     try {
+      isRegistering.current = true;
       const res = await createUserWithEmailAndPassword(auth, email, password);
+      // Find facility to get district
+      const hc = allHealthFacilities.find(h => h.value === regFacility);
       await setDoc(doc(db, "users", res.user.uid), {
-        uid: res.user.uid, email, fullName: regFullName, facility: regFacility,
-        role: "encoder", status: "pending", createdAt: new Date().toISOString()
+        uid: res.user.uid, email,
+        fullName: regFullName,
+        facility: hc ? hc.label : regFacility,
+        facilityValue: regFacility,
+        facilityDistrict: hc ? hc.district : "",
+        role: "encoder",
+        status: "pending",
+        createdAt: new Date().toISOString()
       });
+      await signOut(auth);
+      isRegistering.current = false;
       alert("Registration sent! Wait for Admin approval.");
-      setMode("login"); await signOut(auth);
-    } catch (e) { alert(e.message); }
+      setMode("login");
+    } catch (err) {
+      isRegistering.current = false;
+      alert(err.message);
+    }
   };
 
   const saveRecord = async (e) => {
     e.preventDefault();
     try {
-      await addDoc(collection(db, "cases"), { ...form, createdAt: new Date().toISOString() });
+      await addDoc(collection(db, "cases"), {
+        ...form,
+        encodedBy: user?.uid || "",
+        encodedByName: userData?.fullName || "",
+        createdAt: new Date().toISOString()
+      });
       alert("Record Saved Successfully!");
       const initialF = buildInitialForm();
       if (userData?.role === "encoder") {
-        const hc = HEALTH_CENTERS.find(h => h.label === userData.facility || h.acronym === userData.facility);
-        setForm({ ...initialF, get_hc_site: hc ? hc.acronym : userData.facility });
+        const hc = HEALTH_CENTERS.find(h => h.label === userData.facility || h.acronym === userData.facility || h.value === userData.facilityValue);
+        setForm({
+          ...initialF,
+          name_of_reporting_individual: userData.fullName || "",
+          get_hc_site: hc ? hc.acronym : userData.facility,
+          facility_name: hc ? hc.value : initialF.facility_name,
+          district_no_reporting_facility: hc ? hc.district : initialF.district_no_reporting_facility,
+        });
       } else {
-        setForm(initialF);
+        setForm({ ...initialF, name_of_reporting_individual: userData?.fullName || "" });
       }
       loadCases();
     } catch (err) { alert("Error: " + err.message); }
@@ -555,15 +822,92 @@ export default function App() {
     loadUsers();
   };
 
-  // ── Filtered Cases ──
-  const filteredCases = cases.filter(c => {
-    const q = search.toLowerCase();
-    if (!q) return userData?.role === "admin" ? true : c.get_hc_site === form.get_hc_site;
-    const match = [c.case_id, c.mothers_last_name, c.mothers_first_name, c.get_hc_site]
-      .join(" ").toLowerCase().includes(q);
-    if (userData?.role === "admin") return match;
-    return match && c.get_hc_site === form.get_hc_site;
+  const saveRoleEdit = async (id) => {
+    const edit = roleEdits[id];
+    if (!edit) return;
+    const update = { role: edit.role };
+    if (edit.role === "district_supervisor") {
+      update.supervisorDistrict = edit.district || "";
+    } else {
+      update.supervisorDistrict = "";
+    }
+    await updateDoc(doc(db, "users", id), update);
+    setRoleEdits(prev => { const n = { ...prev }; delete n[id]; return n; });
+    loadUsers();
+  };
+
+  const addHealthFacility = async () => {
+    if (!newFacility.label.trim() || !newFacility.district) {
+      alert("Please enter facility name and select district.");
+      return;
+    }
+    const value = newFacility.label.toLowerCase().replace(/[^a-z0-9]+/g, "_");
+    await addDoc(collection(db, "health_facilities"), {
+      ...newFacility,
+      value,
+      acronym: newFacility.acronym || value.toUpperCase().slice(0, 6),
+      addedAt: new Date().toISOString(),
+    });
+    setNewFacility({ label: "", district: "", acronym: "" });
+    loadHealthFacilities();
+    alert("Health facility added successfully!");
+  };
+
+  const deleteHealthFacility = async (id) => {
+    if (!confirm("Remove this custom facility?")) return;
+    await deleteDoc(doc(db, "health_facilities", id));
+    loadHealthFacilities();
+  };
+
+  // ── Role-scoped cases ──
+  const roleCases = cases.filter(c => {
+    if (userData?.role === "admin") return true;
+    if (userData?.role === "district_supervisor")
+      return c.district_no_reporting_facility === userData.supervisorDistrict;
+    // Encoder: own cases (by UID) OR backward-compat (by HC site for old records)
+    return c.encodedBy === user?.uid || (!c.encodedBy && c.get_hc_site === form.get_hc_site);
   });
+
+  // ── Search-filtered cases (for archive view) ──
+  const filteredCases = roleCases.filter(c => {
+    if (!search) return true;
+    const q = search.toLowerCase();
+    return [c.case_id, c.mothers_last_name, c.mothers_first_name, c.get_hc_site]
+      .join(" ").toLowerCase().includes(q);
+  });
+
+  // ── Dashboard cases (with extra filters) ──
+  const dashCases = roleCases.filter(c => {
+    if (dashAgeGroup && ageGroup(c.mothers_age) !== dashAgeGroup) return false;
+    if (dashBarangay && c.mothers_barangay_address !== dashBarangay) return false;
+    if (dashHC && (userData?.role === "admin" || userData?.role === "district_supervisor")) {
+      if (c.get_hc_site !== dashHC) return false;
+    }
+    return true;
+  });
+
+  // Dashboard stats
+  const ageGroupCounts = AGE_GROUPS.map(ag => ({
+    label: ag,
+    count: dashCases.filter(c => ageGroup(c.mothers_age) === ag).length,
+  }));
+  const maxAGCount = Math.max(...ageGroupCounts.map(a => a.count), 1);
+
+  const barangayCounts = Object.entries(
+    dashCases.reduce((acc, c) => {
+      if (c.mothers_barangay_address) {
+        acc[c.mothers_barangay_address] = (acc[c.mothers_barangay_address] || 0) + 1;
+      }
+      return acc;
+    }, {})
+  ).sort((a, b) => b[1] - a[1]).slice(0, 8);
+
+  const hcCounts = Object.entries(
+    dashCases.reduce((acc, c) => {
+      if (c.get_hc_site) acc[c.get_hc_site] = (acc[c.get_hc_site] || 0) + 1;
+      return acc;
+    }, {})
+  ).sort((a, b) => b[1] - a[1]);
 
   // ── Weight Classification ──
   const weightClass = (g) => {
@@ -573,10 +917,9 @@ export default function App() {
     return n < 2500 ? "⚠ Low Birth Weight" : "✓ Normal Birth Weight";
   };
 
-  // ── Filtered HCs by district ──
   const filteredHCs = form.district_no_reporting_facility
-    ? HEALTH_CENTERS.filter(h => h.district === form.district_no_reporting_facility)
-    : HEALTH_CENTERS;
+    ? allHealthFacilities.filter(h => h.district === form.district_no_reporting_facility)
+    : allHealthFacilities;
 
   // ════════════════════════════════════════════════
   //  LOADING
@@ -611,6 +954,7 @@ export default function App() {
               </button>
             ))}
           </div>
+
           {mode === "login" ? (
             <div className="space-y-3">
               <input className={inp} placeholder="Email" value={email} onChange={e => setEmail(e.target.value)} />
@@ -622,11 +966,37 @@ export default function App() {
             </div>
           ) : (
             <form onSubmit={handleRegister} className="space-y-3">
-              <input required className={inp} placeholder="Full Name" onChange={e => setRegFullName(e.target.value)} />
-              <input required className={inp} placeholder="Health Center Facility" onChange={e => setRegFacility(e.target.value)} />
-              <input required className={inp} placeholder="Email" onChange={e => setEmail(e.target.value)} />
-              <input required className={inp} type="password" placeholder="Password" onChange={e => setPassword(e.target.value)} />
-              <button type="submit" className="w-full bg-emerald-600 text-white py-3 rounded-2xl font-black shadow-lg uppercase tracking-wide">
+              <input required className={inp} placeholder="Full Name"
+                onChange={e => setRegFullName(e.target.value)} />
+              <input required className={inp} placeholder="Email"
+                onChange={e => setEmail(e.target.value)} />
+              <input required className={inp} type="password" placeholder="Password"
+                onChange={e => setPassword(e.target.value)} />
+
+              {/* Facility selection: district filter + searchable dropdown */}
+              <div>
+                <label className={lbl_cls}>Health Facility <span className="text-red-400">*</span></label>
+                <select className={`${sel} mb-2`} value={regDistrict}
+                  onChange={e => { setRegDistrict(e.target.value); setRegFacility(""); }}>
+                  <option value="">— Filter by District (optional) —</option>
+                  {DISTRICTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                </select>
+                <SearchableSelect
+                  options={allHealthFacilities}
+                  value={regFacility}
+                  onChange={setRegFacility}
+                  placeholder="Type to search facility..."
+                  filterDistrict={regDistrict}
+                />
+                {regFacility && (
+                  <p className="text-[10px] text-emerald-600 font-bold mt-1">
+                    ✓ Selected: {allHealthFacilities.find(h => h.value === regFacility)?.label}
+                  </p>
+                )}
+              </div>
+
+              <button type="submit"
+                className="w-full bg-emerald-600 text-white py-3 rounded-2xl font-black shadow-lg uppercase tracking-wide">
                 Submit for Approval
               </button>
             </form>
@@ -644,72 +1014,403 @@ export default function App() {
       {/* SIDEBAR */}
       <aside className="w-full md:w-64 bg-white border-r flex-shrink-0 flex flex-col">
         <div className="p-6 border-b">
-          <h2 className="text-lg font-black text-blue-800 uppercase tracking-tight">MHP System</h2>
+          <div className="flex items-center justify-between">
+            <h2 className="text-lg font-black text-blue-800 uppercase tracking-tight">MHP System</h2>
+            <button onClick={() => signOut(auth)} title="Logout"
+              className="text-red-400 hover:text-red-600 hover:bg-red-50 rounded-xl p-2 transition-all text-base leading-none">
+              🚪
+            </button>
+          </div>
           <div className="bg-blue-50 text-blue-700 px-3 py-2 rounded-xl mt-2 text-[10px] font-black uppercase tracking-widest leading-tight">
-            {userData?.role}<br/><span className="normal-case font-semibold text-blue-500">{userData?.facility || "Central Admin"}</span>
+            {userData?.role === "district_supervisor" ? "District Supervisor" : userData?.role}
+            <br/>
+            <span className="normal-case font-semibold text-blue-500">
+              {userData?.role === "district_supervisor"
+                ? (DISTRICTS.find(d => d.value === userData?.supervisorDistrict)?.label || "No District Assigned")
+                : (userData?.facility || "Central Admin")}
+            </span>
           </div>
         </div>
         <nav className="p-4 space-y-1 flex-1">
-          {[
-            { key:"add", label:"➕  New Record" },
-            { key:"cases", label:"📁  View Archives" },
-          ].map(nav => (
-            <button key={nav.key} onClick={() => setPage(nav.key)}
-              className={`w-full text-left px-4 py-3 rounded-xl font-bold text-sm transition-all ${page === nav.key ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-100"}`}>
-              {nav.label}
-            </button>
-          ))}
-          {userData?.role === "admin" && (
+          {/* Dashboard for ALL roles */}
+          <button onClick={() => setPage("dashboard")}
+            className={`w-full text-left px-4 py-3 rounded-xl font-bold text-sm transition-all ${page === "dashboard" ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-100"}`}>
+            📊  Dashboard
+          </button>
+          <button onClick={() => setPage("add")}
+            className={`w-full text-left px-4 py-3 rounded-xl font-bold text-sm transition-all ${page === "add" ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-100"}`}>
+            ➕  New Record
+          </button>
+          <button onClick={() => setPage("cases")}
+            className={`w-full text-left px-4 py-3 rounded-xl font-bold text-sm transition-all ${page === "cases" ? "bg-blue-600 text-white shadow" : "text-slate-500 hover:bg-slate-100"}`}>
+            📁  View Archives
+          </button>
+          {(userData?.role === "admin") && (
             <button onClick={() => setPage("admin")}
               className={`w-full text-left px-4 py-3 rounded-xl font-bold text-sm transition-all ${page === "admin" ? "bg-orange-500 text-white shadow" : "text-orange-600 hover:bg-orange-50"}`}>
-              👤  User Approval
+              👤  Account Management
             </button>
           )}
         </nav>
-        <div className="p-4 border-t">
-          <button onClick={() => signOut(auth)} className="w-full text-left px-4 py-3 text-red-500 font-bold text-sm hover:bg-red-50 rounded-xl">
-            🚪  Logout
-          </button>
-        </div>
       </aside>
 
       {/* MAIN */}
       <main className="flex-1 p-4 md:p-8 overflow-y-auto">
 
+        {/* ═══════ DASHBOARD ═══════ */}
+        {page === "dashboard" && (
+          <div className="space-y-6 max-w-5xl">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-end gap-4 pb-4 border-b">
+              <div>
+                <h1 className="text-3xl font-black text-slate-800 tracking-tighter">Dashboard</h1>
+                <p className="text-slate-400 text-xs font-bold uppercase tracking-widest mt-1">
+                  {userData?.role === "encoder" && `Your Cases · ${userData?.facility}`}
+                  {userData?.role === "district_supervisor" && `${DISTRICTS.find(d=>d.value===userData?.supervisorDistrict)?.label || "District"} Overview`}
+                  {userData?.role === "admin" && "System-Wide Overview"}
+                </p>
+              </div>
+              <button onClick={loadCases}
+                className="bg-blue-600 text-white px-4 py-2 rounded-xl font-bold text-xs uppercase hover:bg-blue-700 transition-all">
+                Refresh Data
+              </button>
+            </div>
+
+            {/* Filters */}
+            <div className="bg-white rounded-2xl border p-4 shadow-sm">
+              <p className={lbl_cls + " mb-3"}>Filter Dashboard</p>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
+                <div>
+                  <label className={lbl_cls}>Age Group</label>
+                  <select className={sel} value={dashAgeGroup} onChange={e => setDashAgeGroup(e.target.value)}>
+                    <option value="">All Age Groups</option>
+                    {AGE_GROUPS.map(ag => <option key={ag} value={ag}>{ag}</option>)}
+                  </select>
+                </div>
+                <div>
+                  <label className={lbl_cls}>Barangay</label>
+                  <select className={sel} value={dashBarangay} onChange={e => setDashBarangay(e.target.value)}>
+                    <option value="">All Barangays</option>
+                    {QC_BARANGAYS.map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+                  </select>
+                </div>
+                {(userData?.role === "admin" || userData?.role === "district_supervisor") && (
+                  <div>
+                    <label className={lbl_cls}>Health Center</label>
+                    <select className={sel} value={dashHC} onChange={e => setDashHC(e.target.value)}>
+                      <option value="">All Health Centers</option>
+                      {(userData?.role === "district_supervisor"
+                        ? allHealthFacilities.filter(h => h.district === userData?.supervisorDistrict)
+                        : allHealthFacilities
+                      ).map(h => <option key={h.value} value={h.acronym || h.value}>{h.label}</option>)}
+                    </select>
+                  </div>
+                )}
+              </div>
+              {(dashAgeGroup || dashBarangay || dashHC) && (
+                <button onClick={() => { setDashAgeGroup(""); setDashBarangay(""); setDashHC(""); }}
+                  className="mt-3 text-xs font-bold text-blue-600 hover:underline">
+                  ✕ Clear Filters
+                </button>
+              )}
+            </div>
+
+            {/* Summary Cards */}
+            <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+              {[
+                { label: "Total Cases", value: dashCases.length, color: "blue", icon: "📋" },
+                { label: "Adolescent (15–19)", value: dashCases.filter(c => ageGroup(c.mothers_age) === "Age 15–19 (Adolescent)").length, color: "amber", icon: "⚠" },
+                { label: "Low Birth Weight", value: dashCases.filter(c => c.childs_weight_grams && parseFloat(c.childs_weight_grams) < 2500 && parseFloat(c.childs_weight_grams) > 0).length, color: "rose", icon: "👶" },
+                { label: "With PhilHealth", value: dashCases.filter(c => c.mothers_philhealth === "yes").length, color: "emerald", icon: "🏥" },
+              ].map(card => (
+                <div key={card.label} className={`bg-white rounded-2xl border p-5 shadow-sm`}>
+                  <div className="text-2xl mb-1">{card.icon}</div>
+                  <p className="text-3xl font-black text-slate-800">{card.value}</p>
+                  <p className="text-[10px] font-black uppercase tracking-widest text-slate-400 mt-1">{card.label}</p>
+                </div>
+              ))}
+            </div>
+
+            {/* Age Group Distribution */}
+            <div className="bg-white rounded-2xl border p-6 shadow-sm">
+              <h3 className="font-black text-sm uppercase tracking-widest text-slate-500 mb-4">Cases by Age Group</h3>
+              <div className="space-y-3">
+                {ageGroupCounts.map(ag => (
+                  <div key={ag.label} className="flex items-center gap-3">
+                    <span className="text-xs font-bold text-slate-500 w-40 shrink-0">{ag.label}</span>
+                    <div className="flex-1 bg-slate-100 rounded-full h-5 overflow-hidden">
+                      <div
+                        className="h-full bg-blue-500 rounded-full transition-all duration-500 flex items-center justify-end pr-2"
+                        style={{ width: `${Math.max((ag.count / maxAGCount) * 100, ag.count > 0 ? 5 : 0)}%` }}>
+                        {ag.count > 0 && <span className="text-white text-[10px] font-black">{ag.count}</span>}
+                      </div>
+                    </div>
+                    <span className="text-xs font-black text-slate-700 w-8 text-right">{ag.count}</span>
+                  </div>
+                ))}
+              </div>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+              {/* Top Barangays */}
+              <div className="bg-white rounded-2xl border p-6 shadow-sm">
+                <h3 className="font-black text-sm uppercase tracking-widest text-slate-500 mb-4">Top Barangays</h3>
+                {barangayCounts.length > 0 ? (
+                  <div className="space-y-2">
+                    {barangayCounts.map(([brgy, count], i) => (
+                      <div key={brgy} className="flex items-center justify-between py-2 border-b border-slate-50 last:border-0">
+                        <div className="flex items-center gap-2">
+                          <span className="text-[10px] font-black text-slate-300 w-5">{i + 1}</span>
+                          <span className="text-sm font-semibold text-slate-700 capitalize">{brgy.replace(/_/g, " ")}</span>
+                        </div>
+                        <span className="bg-blue-50 text-blue-700 text-xs font-black px-2 py-0.5 rounded-full">{count}</span>
+                      </div>
+                    ))}
+                  </div>
+                ) : (
+                  <p className="text-slate-300 text-sm italic text-center py-6">No data available</p>
+                )}
+              </div>
+
+              {/* Health Center Breakdown — admin/supervisor only */}
+              {(userData?.role === "admin" || userData?.role === "district_supervisor") && (
+                <div className="bg-white rounded-2xl border p-6 shadow-sm">
+                  <h3 className="font-black text-sm uppercase tracking-widest text-slate-500 mb-4">
+                    Cases by Health Center
+                  </h3>
+                  {hcCounts.length > 0 ? (
+                    <div className="space-y-2 max-h-72 overflow-y-auto pr-1">
+                      {hcCounts.map(([hc, count], i) => (
+                        <div key={hc} className="flex items-center justify-between py-2 border-b border-slate-50 last:border-0">
+                          <div className="flex items-center gap-2">
+                            <span className="text-[10px] font-black text-slate-300 w-5">{i + 1}</span>
+                            <span className="text-xs font-black text-slate-700 uppercase">{hc}</span>
+                          </div>
+                          <span className="bg-emerald-50 text-emerald-700 text-xs font-black px-2 py-0.5 rounded-full">{count}</span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <p className="text-slate-300 text-sm italic text-center py-6">No data available</p>
+                  )}
+                </div>
+              )}
+
+              {/* Delivery Type breakdown — encoder sees this instead of HC breakdown */}
+              {userData?.role === "encoder" && (
+                <div className="bg-white rounded-2xl border p-6 shadow-sm">
+                  <h3 className="font-black text-sm uppercase tracking-widest text-slate-500 mb-4">Delivery Types</h3>
+                  {TYPE_OF_DELIVERY.map(td => {
+                    const count = dashCases.filter(c => c.type_of_delivery === td.value).length;
+                    return count > 0 ? (
+                      <div key={td.value} className="flex items-center justify-between py-2 border-b border-slate-50 last:border-0">
+                        <span className="text-sm font-semibold text-slate-700">{td.label}</span>
+                        <span className="bg-violet-50 text-violet-700 text-xs font-black px-2 py-0.5 rounded-full">{count}</span>
+                      </div>
+                    ) : null;
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+        )}
+
         {/* ═══════ ADMIN ═══════ */}
         {page === "admin" && (
-          <div className="bg-white rounded-3xl shadow-sm border overflow-hidden">
-            <div className="p-6 border-b flex justify-between items-center bg-orange-50">
-              <h2 className="text-lg font-black text-orange-900 uppercase">Account Management</h2>
-              <button onClick={loadUsers} className="text-xs font-bold bg-orange-200 text-orange-800 px-3 py-1 rounded-full uppercase">Refresh</button>
+          <div className="space-y-4 max-w-5xl">
+            <div className="flex flex-col md:flex-row justify-between items-start md:items-center gap-4 pb-4 border-b">
+              <h1 className="text-2xl font-black text-slate-800 tracking-tight">Account Management</h1>
             </div>
-            <table className="w-full text-left">
-              <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase">
-                <tr><th className="p-4">User</th><th className="p-4">Facility</th><th className="p-4">Status</th><th className="p-4 text-center">Action</th></tr>
-              </thead>
-              <tbody className="divide-y text-sm">
-                {allUsers.filter(u => u.role !== "admin").map(u => (
-                  <tr key={u.id} className="hover:bg-slate-50">
-                    <td className="p-4"><p className="font-bold">{u.fullName}</p><p className="text-[10px] text-slate-400">{u.email}</p></td>
-                    <td className="p-4 font-black text-xs uppercase">{u.facility}</td>
-                    <td className="p-4">
-                      <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${u.status === "approved" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>{u.status}</span>
-                    </td>
-                    <td className="p-4 flex justify-center gap-2">
-                      {u.status === "pending" && <button onClick={() => approveUser(u.id)} className="bg-blue-600 text-white px-4 py-1 rounded-lg font-bold text-xs">Approve</button>}
-                      <button onClick={() => deleteUserRecord(u.id)} className="text-red-500 hover:bg-red-50 px-3 py-1 rounded-lg font-bold text-xs">Delete</button>
-                    </td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
+
+            {/* Sub-tabs */}
+            <div className="flex gap-2">
+              {[
+                { key: "users", label: "👤  Users" },
+                { key: "facilities", label: "🏥  Health Facilities" },
+              ].map(t => (
+                <button key={t.key} onClick={() => setAdminSubTab(t.key)}
+                  className={`px-5 py-2.5 rounded-xl font-bold text-sm transition-all ${adminSubTab === t.key
+                    ? "bg-blue-600 text-white shadow"
+                    : "bg-white border text-slate-500 hover:border-blue-300"}`}>
+                  {t.label}
+                </button>
+              ))}
+            </div>
+
+            {/* ── Users Sub-tab ── */}
+            {adminSubTab === "users" && (
+              <div className="bg-white rounded-3xl shadow-sm border overflow-hidden">
+                <div className="p-4 border-b flex justify-between items-center bg-orange-50">
+                  <p className="font-black text-orange-900 text-sm uppercase tracking-widest">User Approval & Role Management</p>
+                  <button onClick={loadUsers} className="text-xs font-bold bg-orange-200 text-orange-800 px-3 py-1 rounded-full uppercase">Refresh</button>
+                </div>
+                <div className="overflow-x-auto">
+                  <table className="w-full text-left">
+                    <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase">
+                      <tr>
+                        <th className="p-4">User</th>
+                        <th className="p-4">Facility</th>
+                        <th className="p-4">Status</th>
+                        <th className="p-4 min-w-[220px]">Role</th>
+                        <th className="p-4 text-center">Actions</th>
+                      </tr>
+                    </thead>
+                    <tbody className="divide-y text-sm">
+                      {allUsers.filter(u => u.role !== "admin").map(u => {
+                        const edit = roleEdits[u.id];
+                        const currentRole = edit?.role ?? u.role;
+                        const currentDistrict = edit?.district ?? u.supervisorDistrict ?? "";
+                        return (
+                          <tr key={u.id} className="hover:bg-slate-50">
+                            <td className="p-4">
+                              <p className="font-bold">{u.fullName}</p>
+                              <p className="text-[10px] text-slate-400">{u.email}</p>
+                            </td>
+                            <td className="p-4 text-xs font-semibold text-slate-600">{u.facility}</td>
+                            <td className="p-4">
+                              <span className={`px-2 py-1 rounded-full text-[10px] font-black uppercase ${u.status === "approved" ? "bg-green-100 text-green-700" : "bg-yellow-100 text-yellow-700"}`}>
+                                {u.status}
+                              </span>
+                            </td>
+                            <td className="p-4">
+                              <div className="space-y-2">
+                                <select
+                                  className="w-full border border-slate-200 p-2 rounded-lg text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-400"
+                                  value={currentRole}
+                                  onChange={e => setRoleEdits(prev => ({ ...prev, [u.id]: { ...prev[u.id], role: e.target.value, district: currentDistrict } }))}>
+                                  <option value="encoder">Encoder</option>
+                                  <option value="district_supervisor">District Supervisor</option>
+                                </select>
+                                {currentRole === "district_supervisor" && (
+                                  <select
+                                    className="w-full border border-blue-200 p-2 rounded-lg text-xs font-bold focus:outline-none focus:ring-2 focus:ring-blue-400 bg-blue-50"
+                                    value={currentDistrict}
+                                    onChange={e => setRoleEdits(prev => ({ ...prev, [u.id]: { ...prev[u.id], district: e.target.value, role: currentRole } }))}>
+                                    <option value="">— Assign District —</option>
+                                    {DISTRICTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                                  </select>
+                                )}
+                                {roleEdits[u.id] && (
+                                  <button onClick={() => saveRoleEdit(u.id)}
+                                    className="w-full bg-blue-600 text-white py-1.5 rounded-lg text-xs font-black hover:bg-blue-700 transition-all">
+                                    Save Role
+                                  </button>
+                                )}
+                              </div>
+                            </td>
+                            <td className="p-4">
+                              <div className="flex flex-col gap-2 items-center">
+                                {u.status === "pending" && (
+                                  <button onClick={() => approveUser(u.id)}
+                                    className="bg-emerald-600 text-white px-4 py-1.5 rounded-lg font-bold text-xs w-full">
+                                    Approve
+                                  </button>
+                                )}
+                                <button onClick={() => deleteUserRecord(u.id)}
+                                  className="text-red-500 hover:bg-red-50 border border-red-200 px-3 py-1.5 rounded-lg font-bold text-xs w-full">
+                                  Delete
+                                </button>
+                              </div>
+                            </td>
+                          </tr>
+                        );
+                      })}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+
+            {/* ── Health Facilities Sub-tab ── */}
+            {adminSubTab === "facilities" && (
+              <div className="space-y-4">
+                {/* Add New */}
+                <div className="bg-white rounded-2xl border p-6 shadow-sm">
+                  <h3 className="font-black text-sm text-slate-700 uppercase tracking-widest mb-4">Add New Health Facility</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-4 gap-3">
+                    <div className="md:col-span-2">
+                      <label className={lbl_cls}>Facility Name *</label>
+                      <input className={inp} placeholder="e.g. Bagong Nayon Health Center"
+                        value={newFacility.label}
+                        onChange={e => setNewFacility(prev => ({ ...prev, label: e.target.value }))} />
+                    </div>
+                    <div>
+                      <label className={lbl_cls}>District *</label>
+                      <select className={sel} value={newFacility.district}
+                        onChange={e => setNewFacility(prev => ({ ...prev, district: e.target.value }))}>
+                        <option value="">— Select —</option>
+                        {DISTRICTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                      </select>
+                    </div>
+                    <div>
+                      <label className={lbl_cls}>Acronym</label>
+                      <input className={inp} placeholder="e.g. BNHC"
+                        value={newFacility.acronym}
+                        onChange={e => setNewFacility(prev => ({ ...prev, acronym: e.target.value.toUpperCase() }))} />
+                    </div>
+                  </div>
+                  <button onClick={addHealthFacility}
+                    className="mt-4 bg-emerald-600 text-white px-6 py-2.5 rounded-xl font-black text-sm hover:bg-emerald-700 transition-all">
+                    ➕ Add Facility
+                  </button>
+                </div>
+
+                {/* Built-in Facilities List */}
+                <div className="bg-white rounded-2xl border overflow-hidden shadow-sm">
+                  <div className="p-4 border-b bg-slate-50 flex justify-between items-center">
+                    <p className="font-black text-slate-700 text-sm uppercase tracking-widest">
+                      All Facilities ({allHealthFacilities.length})
+                    </p>
+                    <button onClick={loadHealthFacilities}
+                      className="text-xs font-bold bg-slate-200 text-slate-700 px-3 py-1 rounded-full">Refresh</button>
+                  </div>
+                  <div className="overflow-x-auto">
+                    <table className="w-full text-left">
+                      <thead className="bg-slate-50 text-[10px] font-black text-slate-400 uppercase">
+                        <tr>
+                          <th className="p-3">Facility Name</th>
+                          <th className="p-3">District</th>
+                          <th className="p-3">Acronym</th>
+                          <th className="p-3 text-center">Source</th>
+                          <th className="p-3 text-center">Action</th>
+                        </tr>
+                      </thead>
+                      <tbody className="divide-y text-sm">
+                        {allHealthFacilities.map(hc => (
+                          <tr key={hc.value} className="hover:bg-slate-50">
+                            <td className="p-3 font-semibold text-slate-700">{hc.label}</td>
+                            <td className="p-3 text-xs text-slate-500">{DISTRICTS.find(d => d.value === hc.district)?.label || "—"}</td>
+                            <td className="p-3 font-black text-xs text-blue-700">{hc.acronym || "—"}</td>
+                            <td className="p-3 text-center">
+                              {hc.id ? (
+                                <span className="bg-emerald-100 text-emerald-700 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Custom</span>
+                              ) : (
+                                <span className="bg-slate-100 text-slate-500 text-[10px] font-black px-2 py-0.5 rounded-full uppercase">Built-in</span>
+                              )}
+                            </td>
+                            <td className="p-3 text-center">
+                              {hc.id ? (
+                                <button onClick={() => deleteHealthFacility(hc.id)}
+                                  className="text-red-500 hover:bg-red-50 border border-red-200 px-3 py-1 rounded-lg text-xs font-bold">
+                                  Remove
+                                </button>
+                              ) : (
+                                <span className="text-slate-300 text-xs">—</span>
+                              )}
+                            </td>
+                          </tr>
+                        ))}
+                      </tbody>
+                    </table>
+                  </div>
+                </div>
+              </div>
+            )}
           </div>
         )}
 
         {/* ═══════ NEW RECORD ═══════ */}
         {page === "add" && (
           <form onSubmit={saveRecord} className="max-w-4xl space-y-6">
-            {/* Header */}
             <div className="flex flex-col md:flex-row justify-between md:items-end gap-4 pb-6 border-b">
               <div>
                 <h1 className="text-3xl font-black text-slate-800 tracking-tighter">New Case Registration</h1>
@@ -727,18 +1428,33 @@ export default function App() {
             <SectionCard title="1. Reporting Facility Information" color="blue">
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field label="District No. of Reporting Facility" required>
-                  <select className={sel} value={form.district_no_reporting_facility}
-                    onChange={e => { sf("district_no_reporting_facility", e.target.value); sf("facility_name",""); }}>
-                    <option value="">— Select District —</option>
-                    {DISTRICTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
-                  </select>
+                  {userData?.role === "encoder" ? (
+                    <div className={`${inp} bg-slate-50 font-bold text-slate-700`}>
+                      {DISTRICTS.find(d => d.value === form.district_no_reporting_facility)?.label || form.district_no_reporting_facility || "—"}
+                      <span className="ml-2 text-[10px] text-slate-400 font-normal">(auto-filled)</span>
+                    </div>
+                  ) : (
+                    <select className={sel} value={form.district_no_reporting_facility}
+                      onChange={e => { sf("district_no_reporting_facility", e.target.value); sf("facility_name",""); }}>
+                      <option value="">— Select District —</option>
+                      {DISTRICTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
+                    </select>
+                  )}
                 </Field>
                 <Field label="Facility Name" required>
-                  <select className={sel} value={form.facility_name}
-                    onChange={e => sf("facility_name", e.target.value)}>
-                    <option value="">— Select Facility —</option>
-                    {filteredHCs.map(h => <option key={h.value} value={h.value}>{h.label}</option>)}
-                  </select>
+                  {userData?.role === "encoder" ? (
+                    <div className={`${inp} bg-slate-50 font-bold text-slate-700`}>
+                      {allHealthFacilities.find(h => h.value === form.facility_name)?.label || userData?.facility || "—"}
+                      <span className="ml-2 text-[10px] text-slate-400 font-normal">(auto-filled)</span>
+                    </div>
+                  ) : (
+                    <SearchableSelect
+                      options={filteredHCs}
+                      value={form.facility_name}
+                      onChange={v => sf("facility_name", v)}
+                      placeholder="Type to search facility..."
+                    />
+                  )}
                 </Field>
                 <Field label="Position" required>
                   <select className={sel} value={form.Position} onChange={e => sf("Position", e.target.value)}>
@@ -747,8 +1463,16 @@ export default function App() {
                   </select>
                 </Field>
                 <Field label="Name of Reporting Individual" required>
-                  <input className={inp} placeholder="Full name of reporter" value={form.name_of_reporting_individual}
-                    onChange={e => sf("name_of_reporting_individual", e.target.value)} />
+                  {userData?.role === "encoder" ? (
+                    <div className={`${inp} bg-slate-50 font-bold text-slate-700`}>
+                      {form.name_of_reporting_individual || "—"}
+                      <span className="ml-2 text-[10px] text-slate-400 font-normal">(auto-filled)</span>
+                    </div>
+                  ) : (
+                    <input className={inp} placeholder="Full name of reporter"
+                      value={form.name_of_reporting_individual}
+                      onChange={e => sf("name_of_reporting_individual", e.target.value)} />
+                  )}
                 </Field>
               </div>
               {form.get_hc_site && (
@@ -789,8 +1513,6 @@ export default function App() {
                     value={form.family_serial} onChange={e => sf("family_serial", e.target.value)} />
                 </Field>
               </div>
-
-              {/* QCID */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <YesNo label="Mother's QCID" value={form.mothers_qcid} onChange={v => sf("mothers_qcid", v)} required />
                 {form.mothers_qcid === "yes" && (
@@ -800,8 +1522,6 @@ export default function App() {
                   </Field>
                 )}
               </div>
-
-              {/* PhilHealth */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <YesNo label="Mother's With PhilHealth" value={form.mothers_philhealth} onChange={v => sf("mothers_philhealth", v)} required />
                 {form.mothers_philhealth === "yes" && (
@@ -811,8 +1531,6 @@ export default function App() {
                   </Field>
                 )}
               </div>
-
-              {/* Name */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Field label="Mother's Last Name" required>
                   <input className={`${inp} uppercase`} placeholder="Last Name"
@@ -827,13 +1545,10 @@ export default function App() {
                     value={form.mothers_middle_name} onChange={e => sf("mothers_middle_name", e.target.value.toUpperCase())} />
                 </Field>
               </div>
-
               <Field label="Mother's Contact No." required>
                 <input className={inp} placeholder="e.g. 09XX-XXX-XXXX"
                   value={form.mothers_contact_no} onChange={e => sf("mothers_contact_no", e.target.value)} />
               </Field>
-
-              {/* Citizenship */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field label="Mother's Citizenship" required>
                   <select className={sel} value={form.mothers_citizenship} onChange={e => sf("mothers_citizenship", e.target.value)}>
@@ -849,8 +1564,6 @@ export default function App() {
                   </Field>
                 )}
               </div>
-
-              {/* Religion */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field label="Mother's Religion" required>
                   <select className={sel} value={form.mothers_religion} onChange={e => sf("mothers_religion", e.target.value)}>
@@ -865,8 +1578,6 @@ export default function App() {
                   </Field>
                 )}
               </div>
-
-              {/* Address */}
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <Field label="Mother's City Address" required>
                   <select className={sel} value={form.mothers_city_address} onChange={e => sf("mothers_city_address", e.target.value)}>
@@ -885,14 +1596,21 @@ export default function App() {
               {form.mothers_city_address === "quezon_city" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Mother's District Address" required>
-                    <select className={sel} value={form.mothers_district_address} onChange={e => sf("mothers_district_address", e.target.value)}>
+                    <select className={sel} value={form.mothers_district_address}
+                      onChange={e => { sf("mothers_district_address", e.target.value); sf("mothers_barangay_address", ""); }}>
                       <option value="">— Select District —</option>
                       {DISTRICTS.map(d => <option key={d.value} value={d.value}>{d.label}</option>)}
                     </select>
                   </Field>
                   <Field label="Mother's Barangay Address" required>
-                    <input className={inp} placeholder="Barangay name"
-                      value={form.mothers_barangay_address} onChange={e => sf("mothers_barangay_address", e.target.value)} />
+                    <select className={sel} value={form.mothers_barangay_address}
+                      onChange={e => sf("mothers_barangay_address", e.target.value)}>
+                      <option value="">— Select Barangay —</option>
+                      {(form.mothers_district_address
+                        ? QC_BARANGAYS.filter(b => b.district === form.mothers_district_address)
+                        : QC_BARANGAYS
+                      ).map(b => <option key={b.value} value={b.value}>{b.label}</option>)}
+                    </select>
                   </Field>
                   <Field label="Mother's Street Name" required>
                     <input className={inp} placeholder="Street name"
@@ -904,8 +1622,6 @@ export default function App() {
                   </Field>
                 </div>
               )}
-
-              {/* Birth Date & Age */}
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <Field label="Mother's Birth Date" required>
                   <input type="date" className={inp}
@@ -922,8 +1638,6 @@ export default function App() {
                   </div>
                 </Field>
               </div>
-
-              {/* Alerts */}
               {form.mothers_age !== "" && form.mothers_age >= 11 && form.mothers_age <= 19 && (
                 <div className="bg-amber-50 border border-amber-200 rounded-xl p-3 text-sm font-bold text-amber-700">
                   ⚠ Adolescent pregnancy case detected. Please verify data.
@@ -939,8 +1653,6 @@ export default function App() {
                   ❌ Maternal Alert: Age is under 10 years. This record cannot be saved. Please contact your supervisor.
                 </div>
               )}
-
-              {/* Socio-Economic */}
               <Field label="Mother's Socio-Economic Classification" required>
                 <div className="flex gap-3">
                   {SOCIO_ECONOMICS.map(s => (
@@ -954,8 +1666,6 @@ export default function App() {
                   ))}
                 </div>
               </Field>
-
-              {/* Employment */}
               <YesNo label="Mother is Currently Working?" value={form.mother_is_currently_work}
                 onChange={v => sf("mother_is_currently_work", v)} required />
               {form.mother_is_currently_work === "yes" && (
@@ -974,8 +1684,6 @@ export default function App() {
                   </Field>
                 </div>
               )}
-
-              {/* Education */}
               <Field label="Mother's Educational Attainment" required>
                 <select className={sel} value={form.mothers_educational_attainment}
                   onChange={e => sf("mothers_educational_attainment", e.target.value)}>
@@ -983,7 +1691,6 @@ export default function App() {
                   {EDUCATIONAL_ATTAINMENT.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}
                 </select>
               </Field>
-
               <YesNo label="Mother is Currently Studying?" value={form.mother_is_currently_studying}
                 onChange={v => sf("mother_is_currently_studying", v)} required />
               {form.mother_is_currently_studying === "yes" && (
@@ -1013,8 +1720,6 @@ export default function App() {
                   </Field>
                 </div>
               )}
-
-              {/* Gravida / Parity */}
               <div className="grid grid-cols-2 gap-4">
                 <Field label="Mother's Gravida" required>
                   <input type="number" min="0" className={inp} placeholder="No. of pregnancies"
@@ -1025,7 +1730,6 @@ export default function App() {
                     value={form.mothers_parity} onChange={e => sf("mothers_parity", e.target.value)} />
                 </Field>
               </div>
-
               <YesNo label="Is there an Identified Father of the Child?" value={form.is_there_an_identified_father}
                 onChange={v => sf("is_there_an_identified_father", v)} required />
             </SectionCard>
@@ -1049,7 +1753,6 @@ export default function App() {
                     </Field>
                   )}
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
                   <Field label="Father's Last Name" required>
                     <input className={`${inp} uppercase`} placeholder="Last Name"
@@ -1068,7 +1771,6 @@ export default function App() {
                       value={form.fathers_suffix} onChange={e => sf("fathers_suffix", e.target.value.toUpperCase())} />
                   </Field>
                 </div>
-
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   <Field label="Father's Religion" required>
                     <select className={sel} value={form.fathers_religion} onChange={e => sf("fathers_religion", e.target.value)}>
@@ -1083,7 +1785,6 @@ export default function App() {
                     </Field>
                   )}
                 </div>
-
                 <YesNo label="Father's Address Same as Mother's?" value={form.fathers_address_same_as_mothers}
                   onChange={v => sf("fathers_address_same_as_mothers", v)} required />
                 {form.fathers_address_same_as_mothers === "no" && (
@@ -1103,7 +1804,6 @@ export default function App() {
                     )}
                   </div>
                 )}
-
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                   <Field label="Father's Birth Date" required>
                     <input type="date" className={inp} value={form.fathers_birth_date}
@@ -1121,7 +1821,6 @@ export default function App() {
                     </select>
                   </Field>
                 </div>
-
                 <YesNo label="Father is Currently Working?" value={form.fathers_is_currently_work}
                   onChange={v => sf("fathers_is_currently_work", v)} required />
                 {form.fathers_is_currently_work === "yes" && (
@@ -1140,7 +1839,6 @@ export default function App() {
                     </Field>
                   </div>
                 )}
-
                 <Field label="Father's Educational Attainment" required>
                   <select className={sel} value={form.fathers_educational_attainment}
                     onChange={e => sf("fathers_educational_attainment", e.target.value)}>
@@ -1148,7 +1846,6 @@ export default function App() {
                     {EDUCATIONAL_ATTAINMENT.map(e => <option key={e.value} value={e.value}>{e.label}</option>)}
                   </select>
                 </Field>
-
                 <YesNo label="Father is Currently Studying?" value={form.father_is_currently_studying}
                   onChange={v => sf("father_is_currently_studying", v)} required />
                 {form.father_is_currently_studying === "yes" && (
@@ -1169,8 +1866,7 @@ export default function App() {
             <SectionCard title="5. Pre-Natal Check-Up Information" color="teal">
               <MultiCheck label="Pre-Natal Check-Up Services" options={PRENATAL_OPTIONS}
                 values={form.prenatal_checkup_count} onChange={v => toggleMulti("prenatal_checkup_count", v)} />
-
-              {["1st","2nd","3rd","4th","5th","6th","7th","8th"].map((n, i) => {
+              {["1st","2nd","3rd","4th","5th","6th","7th","8th"].map((n) => {
                 const key = `${n.toLowerCase()}_pncu`;
                 if (!form.prenatal_checkup_count.includes(key)) return null;
                 const fld = `date_of_${n.toLowerCase()}_pncu`;
@@ -1181,7 +1877,6 @@ export default function App() {
                   </Field>
                 );
               })}
-
               {form.prenatal_checkup_count.includes("no_pncu") && (
                 <Field label="Reason/s for No Pre-Natal Check-Up" required>
                   <input className={inp} placeholder="State reason/s"
@@ -1239,7 +1934,6 @@ export default function App() {
                   ))}
                 </div>
               </Field>
-
               {["single_child","twins","triplets"].includes(form.how_many_child_born) && (
                 <ChildForm num={1} form={form} sf={sf}
                   lastKey="childs_last_name" firstKey="childs_first_name"
@@ -1278,7 +1972,6 @@ export default function App() {
                   ))}
                 </div>
               </Field>
-
               {form.facility_information === "health_facility" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-4 border-l-4 border-cyan-200">
                   <Field label="Health Facility Type" required>
@@ -1306,7 +1999,6 @@ export default function App() {
                   </Field>
                 </div>
               )}
-
               {form.facility_information === "non_health_facility" && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4 pl-4 border-l-4 border-cyan-200">
                   <Field label="Non-Health Facility Type" required>
@@ -1324,7 +2016,6 @@ export default function App() {
                   </Field>
                 </div>
               )}
-
               {(form.facility_information === "health_facility" || form.facility_information === "non_health_facility") && (
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                   {form.facility_information === "non_health_facility" && form.non_health_facility_nhf_type === "home" && (
@@ -1367,7 +2058,6 @@ export default function App() {
             <SectionCard title="9. Post-Partum Information" color="orange">
               <MultiCheck label="Post-Partum Check-Up" options={POSTPARTUM_OPTIONS}
                 values={form.postpartum_checkup} onChange={v => toggleMulti("postpartum_checkup", v)} />
-
               {form.postpartum_checkup.includes("w_24hrs") && (
                 <Field label="Date: Within 24 Hours Post-Partum">
                   <input type="date" className={inp} value={form.date_of_post_partum_within_24_hrs}
@@ -1394,7 +2084,6 @@ export default function App() {
               )}
             </SectionCard>
 
-            {/* MHP ID Preview */}
             <div className="bg-slate-900 text-white rounded-2xl p-6 text-center">
               <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-2">Generated MHP Case ID</p>
               <p className="font-mono text-lg font-black text-emerald-400">{form.case_id}</p>
@@ -1417,7 +2106,9 @@ export default function App() {
               <div>
                 <h1 className="text-2xl font-black text-slate-800 tracking-tight">Case Archives</h1>
                 <p className="text-slate-400 text-xs font-bold uppercase tracking-widest">
-                  {userData?.role !== "admin" ? `Facility: ${userData?.facility}` : "All Facilities (Admin View)"}
+                  {userData?.role === "admin" && "All Facilities (Admin View)"}
+                  {userData?.role === "district_supervisor" && `${DISTRICTS.find(d=>d.value===userData?.supervisorDistrict)?.label || "District"} — Supervisor View`}
+                  {userData?.role === "encoder" && `Your Cases · ${userData?.facility}`}
                 </p>
               </div>
               <div className="flex items-center gap-3">
@@ -1499,7 +2190,6 @@ export default function App() {
       {viewingCase && (
         <div className="fixed inset-0 bg-black/50 backdrop-blur-sm z-50 flex items-start justify-center p-4 overflow-y-auto">
           <div className="bg-white rounded-3xl shadow-2xl w-full max-w-3xl my-6 overflow-hidden">
-            {/* Modal Header */}
             <div className="bg-slate-900 text-white p-6 flex justify-between items-start">
               <div>
                 <p className="text-slate-400 text-[10px] font-black uppercase tracking-widest mb-1">Case Record Details</p>
@@ -1511,24 +2201,18 @@ export default function App() {
               <button onClick={() => setViewingCase(null)}
                 className="text-slate-400 hover:text-white text-2xl leading-none transition-colors">×</button>
             </div>
-
-            {/* Modal Body */}
             <div className="overflow-y-auto max-h-[75vh]">
               <div className="p-6 space-y-6">
-
-                {/* Reporting */}
                 <ModalSection title="Reporting Facility" color="blue">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="District" value={lbl(DISTRICTS, viewingCase.district_no_reporting_facility)} />
-                    <DR label="Facility Name" value={lbl(HEALTH_CENTERS, viewingCase.facility_name)} />
+                    <DR label="Facility Name" value={lbl(allHealthFacilities, viewingCase.facility_name)} />
                     <DR label="HC Site Code" value={viewingCase.get_hc_site} />
                     <DR label="Reporter's Position" value={lbl(POSITIONS, viewingCase.Position)} />
                     <DR label="Reporter's Name" value={viewingCase.name_of_reporting_individual} />
                     <DR label="Date Encoded" value={viewingCase.createdAt ? new Date(viewingCase.createdAt).toLocaleString("en-PH") : "—"} />
                   </div>
                 </ModalSection>
-
-                {/* Classification */}
                 <ModalSection title="Patient Intercept Classification" color="indigo">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="Classification" value={lbl(REPORT_CLASSIFICATIONS, viewingCase.reporting_classification)} />
@@ -1536,8 +2220,6 @@ export default function App() {
                       <DR label="Previous Facility" value={viewingCase.previous_facility} />}
                   </div>
                 </ModalSection>
-
-                {/* Mother */}
                 <ModalSection title="Mother's Information" color="emerald">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="Family Serial No." value={viewingCase.family_serial} />
@@ -1563,8 +2245,6 @@ export default function App() {
                     <DR label="Parity" value={viewingCase.mothers_parity} />
                   </div>
                 </ModalSection>
-
-                {/* Father */}
                 {viewingCase.is_there_an_identified_father === "yes" && (
                   <ModalSection title="Father's Information" color="violet">
                     <div className="grid grid-cols-2 gap-x-6">
@@ -1579,8 +2259,6 @@ export default function App() {
                     </div>
                   </ModalSection>
                 )}
-
-                {/* Prenatal */}
                 <ModalSection title="Pre-Natal Check-Up" color="teal">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="Check-Ups Attended" value={lbl(PRENATAL_OPTIONS, viewingCase.prenatal_checkup_count)} />
@@ -1593,8 +2271,6 @@ export default function App() {
                     })}
                   </div>
                 </ModalSection>
-
-                {/* Delivery */}
                 <ModalSection title="Delivery Information" color="rose">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="Pregnancy Term" value={lbl(FULL_PRE_TERM, viewingCase.full_pre_term)} />
@@ -1603,8 +2279,6 @@ export default function App() {
                     <DR label="Type of Delivery" value={lbl(TYPE_OF_DELIVERY, viewingCase.type_of_delivery)} />
                   </div>
                 </ModalSection>
-
-                {/* Children */}
                 <ModalSection title="Child's Information" color="amber">
                   <DR label="Children Born" value={lbl(CHILD_BORN_OPTIONS, viewingCase.how_many_child_born)} />
                   {["","2","3"].map((n, i) => {
@@ -1621,8 +2295,6 @@ export default function App() {
                     );
                   })}
                 </ModalSection>
-
-                {/* Facility */}
                 <ModalSection title="Facility & Attendant Information" color="cyan">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="Facility Type" value={lbl(FACILITY_TYPES, viewingCase.facility_information)} />
@@ -1641,8 +2313,6 @@ export default function App() {
                       <DR label="Attendant Position (Specified)" value={viewingCase.if_birth_attendant_position_others_specify} />}
                   </div>
                 </ModalSection>
-
-                {/* Post-Partum */}
                 <ModalSection title="Post-Partum Information" color="orange">
                   <div className="grid grid-cols-2 gap-x-6">
                     <DR label="Post-Partum Check-Ups" value={lbl(POSTPARTUM_OPTIONS, viewingCase.postpartum_checkup)} />
@@ -1652,11 +2322,8 @@ export default function App() {
                     {viewingCase.postpartum_checkup?.includes("6th_weeks") && <DR label="Date: 6th Week" value={viewingCase.date_of_post_partum_6thweeks_after_delivery} />}
                   </div>
                 </ModalSection>
-
               </div>
             </div>
-
-            {/* Modal Footer */}
             <div className="border-t p-4 bg-slate-50 flex justify-end">
               <button onClick={() => setViewingCase(null)}
                 className="bg-slate-800 text-white px-8 py-3 rounded-2xl font-black text-sm hover:bg-slate-900 transition-all">
@@ -1674,7 +2341,6 @@ export default function App() {
 //  SUB-COMPONENTS
 // ═══════════════════════════════════════════════════
 const inp2 = "w-full border border-slate-200 p-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white";
-const sel2 = "w-full border border-slate-200 p-3 rounded-xl text-sm focus:outline-none focus:ring-2 focus:ring-blue-400 bg-white";
 
 function ChildForm({ num, form, sf, lastKey, firstKey, midKey, sufKey, sexKey, wtKey, weightClass }) {
   const ordinal = ["1st", "2nd", "3rd"][num - 1];
